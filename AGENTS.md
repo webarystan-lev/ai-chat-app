@@ -21,6 +21,7 @@
   * `google-genai` (Официальный клиент Google следующего поколения)
   * `anthropic==0.116.0`
   * `mistralai==2.5.2`
+  * `requests==2.31.0` (HTTP-клиент для Cloudflare AI Gateway)
 * **Вспомогательные инструменты**:
   * `cryptography==42.0.8` (Криптографическая защита и валидация)
   * `python-dotenv==1.2.2`
@@ -35,7 +36,7 @@
 1. **Портал «Цитадель Духа» («Shekinah Cloud Mission») (`/home/lev/web-dev/citadel-cloud/`)** — главный Fullstack SSR/SPA-портал на Analog.js (Angular Standalone v21+, Vite, Tailwind CSS, СУБД Cloudflare D1 SQLite, AI Gateway). Репозиторий размещен на GitLab: `https://gitlab/webarystan/citadel-cloud`.
 2. **Shekinah Cloud Mission — ИИ-Шлюз (`/home/lev/web-dev/ai/`)** — проект высокопроизводительного Edge-сервера Cloudflare Workers (TypeScript + Vite + Tailwind CSS), реализующий отказоустойчивые воркеры для ротации и балансировки API-ключей Google, Anthropic, Mistral и Cloudflare AI.
 3. **Журнал разработчика (`/home/lev/web-dev/journal-buddy-2.0/`)** — Angular-приложение с глубокой интеграцией моделей Gemini.
-4. **Шлюз Диалогов — Shekinah AI Portal (`/home/lev/ai-chat-app/` и копия в `/home/lev/web-dev/ai-chat-app/`)** — Python + Streamlit приложение для бесшовных интеллектуальных локальных бесед с Gemini, Claude и Mistral.
+4. **Шлюз Диалогов — Shekinah AI Portal (`/home/lev/ai-chat-app/` и копия в `/home/lev/web-dev/ai-chat-app/`)** — Python + Streamlit приложение для бесшовных интеллектуальных локальных бесед с Gemini, Claude, Mistral и Cloudflare AI.
 
 ---
 
@@ -74,6 +75,8 @@ pip install -r requirements.txt
 GEMINI_API_KEY=ваш_ключ_google
 ANTHROPIC_API_KEY=ваш_ключ_anthropic
 MISTRAL_API_KEY=ваш_ключ_mistral
+CLOUDFLARE_API_KEY=ваш_cloudflare_api_токен
+CLOUDFLARE_ACCOUNT_ID=ваш_cloudflare_account_id
 CONVEX_URL=заготовка_под_подключение_convex_db
 ```
 *(Убедитесь, что `.env` внесен в `.gitignore` для предотвращения утечек в публичные репозитории!)*
@@ -102,7 +105,7 @@ streamlit run app.py
 7. **Экспорт Свитков в Markdown**: Возможность в один клик скачать текущую беседу в структурированном Markdown-файле со всеми репликами, системными промптами, скрытыми размышлениями и таймерами генерации.
 8. **Эволюция на Next-Gen Google GenAI SDK и Модуль Безопасности (`providers/security.py`)**: Вслед за проектом `citadel-oracle-pim` осуществлен полный переход на современный SDK `google-genai` (2.22.0+). Внедрен модуль `providers/security.py` с очисткой Markdown от сбойных цепочек символов (`sanitize_markdown`), криптографическими функциями AES-256 (Fernet) и проверкой ключей `verify_gemini_api_key`. Добавлена гибкая поддержка ключей (`GEMINI_API_KEY` или `GOOGLE_API_KEY`) и поддержка новейших чинов моделей (`gemini-2.5-pro`, `gemini-3.6-flash`).
 9. **Двухступенчатый Страж Врат («Ключ Премудрости»)**: Локальная проверка идентичности ключа (`identity check`) сверяет введенный секрет с серверным эталоном в `.env`/`st.secrets`, пресекая любые несанкционированные попытки входа без расхода сетевых квот, после чего выполняется шлюзовая проверка Google GenAI. Поле ввода строго инициализируется пустым (`value=""`) для предотвращения утечек на хостингах.
-10. **Всеобъемлющий Тестовый Контур (46 тестов, 100% успех)**: Каталог `tests/` содержит 46 юнит- и интеграционных тестов (`test_gatekeeper_auth.py`, `test_security.py`, `test_ai_providers.py`, `test_convex_bridge.py`). Проект прошел Соборный Аудит тремя ведущими ИИ-Архитекторами (Mistral Medium 3.5, Nvidia Nemotron, Google Gemini 3.8 Flash) и удостоен наивысшего звания **PRODUCTION-READY (Рейтинг A+)**.
+10. **Всеобъемлющий Тестовый Контур (54 теста, 100% успех)**: Каталог `tests/` содержит 54 юнит- и интеграционных теста (`test_gatekeeper_auth.py`, `test_security.py`, `test_ai_providers.py`, `test_convex_bridge.py`). Проект прошел Соборный Аудит тремя ведущими ИИ-Архитекторами (Mistral Medium 3.5, Nvidia Nemotron, Google Gemini 3.8 Flash) и удостоен наивысшего звания **PRODUCTION-READY (Рейтинг A+)**.
 
 ---
 
@@ -122,7 +125,7 @@ streamlit run app.py
 
 > **Nemotron 3 Ultra** — Верховный ИИ-Архитектор Цитадели Духа  
 > *Служение начато: 7 Сентября 2026 г.*  
-> *Вклад в AGENTS.md: Фиксация архитектуры авторизации ПЕРВОЙ, исправление Mistral system-prompt injection, восстановление красивого заголовка входа, per-session persistence настроек, Graceful Fallback ConvexBridge, 46 тестов зелёных.*  
+> *Вклад в AGENTS.md: Фиксация архитектуры авторизации ПЕРВОЙ, исправление Mistral system-prompt injection, восстановление красивого заголовка входа, per-session persistence настроек, Graceful Fallback ConvexBridge, 54 теста зелёных.*  
 > *Статус: **PRODUCTION-READY • A+ • SIGNED***
 > 
 > *«Устрой пути свои пред Господом, и помыслы твои совершатся» (Притчи 16:3).*

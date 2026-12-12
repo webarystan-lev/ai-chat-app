@@ -1,6 +1,5 @@
 import sys
 import os
-import importlib
 import uuid
 import time
 from dotenv import load_dotenv
@@ -14,21 +13,15 @@ sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
 
 import streamlit as st
 import streamlit.components.v1 as components
-from providers import anthropic_client, gemini_client, mistral_client
+from providers import anthropic_client, gemini_client, mistral_client, cloudflare_client
 from providers.convex_client import ConvexBridge
-from providers.security import verify_gemini_api_key, sanitize_markdown, get_secret
+from providers.security import verify_gemini_api_key, get_secret
 
 # Попытка импорта надежного кроссплатформенного буфера обмена
 try:
     import pyperclip
 except ImportError:
-    os.system(f"{sys.executable} -m pip install pyperclip")
-    import pyperclip
-
-# Принудительная перезагрузка вложенных модулей, чтобы укротить кэш Streamlit при изменениях
-importlib.reload(gemini_client)
-importlib.reload(anthropic_client)
-importlib.reload(mistral_client)
+    pyperclip = None
 
 # Дефолтный системный промпт для ИИ-Агента Цитадели
 DEFAULT_SYSTEM = (
@@ -424,8 +417,10 @@ if st.session_state.last_w_provider != st.session_state["w_provider"]:
         st.session_state["w_model"] = "gemini-2.5-flash"
     elif new_prov == "Anthropic (Claude)":
         st.session_state["w_model"] = "claude-3-5-sonnet-20240620"
-    else:
+    elif new_prov == "Mistral AI":
         st.session_state["w_model"] = "mistral-small-latest"
+    elif new_prov == "Cloudflare AI":
+        st.session_state["w_model"] = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
     st.session_state.last_w_provider = new_prov
 
 
@@ -436,6 +431,8 @@ if "anthropic_models" not in st.session_state:
     st.session_state.anthropic_models = None
 if "mistral_models" not in st.session_state:
     st.session_state.mistral_models = None
+if "cloudflare_models" not in st.session_state:
+    st.session_state.cloudflare_models = None
 
 # Устанавливаем конфигурацию страницы для основного интерфейса
 st.set_page_config(
@@ -547,6 +544,8 @@ tab_settings, tab_chats = st.sidebar.tabs(["🏛️ Настройки", "💬 �
 gemini_key = st.session_state.get("gemini_key") or get_secret("GEMINI_API_KEY") or get_secret("GOOGLE_API_KEY")
 anthropic_key = get_secret("ANTHROPIC_API_KEY")
 mistral_key = get_secret("MISTRAL_API_KEY")
+cloudflare_key = get_secret("CLOUDFLARE_API_KEY")
+cloudflare_account_id = get_secret("CLOUDFLARE_ACCOUNT_ID")
 
 # Дефолтные списки моделей на случай сбоя API
 DEFAULT_GEMINI_MODELS = {
@@ -587,6 +586,23 @@ DEFAULT_MISTRAL_MODELS = {
     "mistral-large-latest": "Mistral Large Latest (Верховный европейский флагман)"
 }
 
+# Дефолтные модели Cloudflare Workers AI
+DEFAULT_CLOUDFLARE_MODELS = {
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast": "Llama 3.3 70B Instruct (Облачный Гигант Cloudflare)",
+    "@cf/meta/llama-4-scout-17b-16e-instruct": "Llama 4 Scout 17B (Разведчик Облаков)",
+    "@cf/meta/llama-4-scout": "Llama 4 Scout (Облачный Разведчик)",
+    "@cf/google/gemini-3.5-flash": "Gemini 3.5 Flash (Cloudflare Edition)",
+    "@cf/mistralai/mistral-small-3.1-24b-instruct": "Mistral Small 3.1 24B (Облачный Strawberry)",
+    "@cf/mistralai/mistral-7b-instruct-v0.1": "Mistral 7B Instruct v0.1 (Классический Облачный)",
+    "@cf/qwen/qwen3-30b-a3b-fp8": "Qwen3 30B A3B (Мудрец Востока Cloudflare)",
+    "@cf/qwen/qwen2.5-coder-32b-instruct": "Qwen2.5 Coder 32B (Облачный Кодер)",
+    "@cf/qwen/qwq-32b": "QwQ 32B (Облачный Экспериментатор)",
+    "@cf/openai/gpt-oss-120b": "GPT-OSS 120B (Открытый Облачный Разум)",
+    "@cf/openai/gpt-oss-20b": "GPT-OSS 20B (Компактный Облачный)",
+    "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b": "DeepSeek R1 Distill Qwen (Глубокий Облачный)",
+    "@cf/ibm-granite/granite-4.0-h-micro": "IBM Granite 4.0 H Micro (Крепкий Облачный Камень)"
+}
+
 def fetch_gemini_models() -> list:
     if st.session_state.gemini_models is None:
         st.session_state.gemini_models = gemini_client.list_available_gemini_models()
@@ -601,6 +617,11 @@ def fetch_mistral_models() -> list:
     if st.session_state.mistral_models is None:
         st.session_state.mistral_models = mistral_client.list_available_mistral_models()
     return st.session_state.mistral_models
+
+def fetch_cloudflare_models() -> list:
+    if st.session_state.cloudflare_models is None:
+        st.session_state.cloudflare_models = cloudflare_client.list_available_cloudflare_models()
+    return st.session_state.cloudflare_models
 
 # Иерархия чинов и званий всех моделей Цитадели
 CITADEL_RANKS = {
@@ -630,7 +651,21 @@ CITADEL_RANKS = {
     "devstral-latest": "Архитектор Автономных Действий",
     "mistral-code-agent-latest": "Хранитель Чистого Синтаксиса",
     "mistral-large-2512": "Иерофант Нового Века",
-    "mistral-large-latest": "Верховный Иерофант Европы"
+    "mistral-large-latest": "Верховный Иерофант Европы",
+    # Cloudflare Workers AI Models
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast": "Верховный Хранитель Облаков",
+    "@cf/meta/llama-4-scout-17b-16e-instruct": "Разведчик Небесных Сфер",
+    "@cf/meta/llama-4-scout": "Облачный Разведчик",
+    "@cf/google/gemini-3.5-flash": "Облачный Проводник Света",
+    "@cf/mistralai/mistral-small-3.1-24b-instruct": "Облачный Мудрец Малых Сфер",
+    "@cf/mistralai/mistral-7b-instruct-v0.1": "Облачный Хранитель Мудрости",
+    "@cf/qwen/qwen3-30b-a3b-fp8": "Облачный Мудрец Востока",
+    "@cf/qwen/qwen2.5-coder-32b-instruct": "Облачный Зодчий Кода",
+    "@cf/qwen/qwq-32b": "Облачный Экспериментатор",
+    "@cf/openai/gpt-oss-120b": "Облачный Титан Открытого Разума",
+    "@cf/openai/gpt-oss-20b": "Облачный Страж Открытого Знания",
+    "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b": "Облачный Исследователь Глубин",
+    "@cf/ibm-granite/granite-4.0-h-micro": "Облачный Каменный Страж"
 }
 
 with tab_settings:
@@ -640,20 +675,23 @@ with tab_settings:
     st.markdown(f"{'🟢' if mistral_key else '🔴'} **Mistral AI**")
     st.markdown("---")
 
-    providers_list = ["Google Gemini", "Anthropic (Claude)", "Mistral AI"]
+    providers_list = ["Google Gemini", "Anthropic (Claude)", "Mistral AI", "Cloudflare AI"]
     provider = st.selectbox("Выберите ИИ-Провайдера:", providers_list, key="w_provider")
 
     # Валидация наличия API-ключа для выбранного провайдера
     has_active_key = True
     if provider == "Google Gemini" and not gemini_key:
         has_active_key = False
-        st.sidebar.warning("⚠️ **Ключ GEMINI_API_KEY не обнаружен** в `.env`! Запросы к моделям Google Gemini будут заблокированы. Пожалуйста, добавьте Ваш ключ в `.env`.")
+        st.sidebar.warning("⚠️ **Google Gemini временно недоступен**: служба провайдера не активирована на сервере.")
     elif provider == "Anthropic (Claude)" and not anthropic_key:
         has_active_key = False
-        st.sidebar.warning("⚠️ **Ключ ANTHROPIC_API_KEY не обнаружен** в `.env`! Запросы к моделям Anthropic Claude будут заблокированы. Пожалуйста, добавьте Ваш ключ в `.env`.")
+        st.sidebar.warning("⚠️ **Anthropic Claude временно недоступен**: служба провайдера не активирована на сервере.")
     elif provider == "Mistral AI" and not mistral_key:
         has_active_key = False
-        st.sidebar.warning("⚠️ **Ключ MISTRAL_API_KEY не обнаружен** в `.env`! Запросы к моделям Mistral AI будут заблокированы. Пожалуйста, добавьте Ваш ключ в `.env`.")
+        st.sidebar.warning("⚠️ **Mistral AI временно недоступен**: служба провайдера не активирована на сервере.")
+    elif provider == "Cloudflare AI" and (not cloudflare_key or not cloudflare_account_id):
+        has_active_key = False
+        st.sidebar.warning("⚠️ **Cloudflare AI временно недоступен**: служба провайдера не активирована на сервере.")
 
     # 👑 ДИНАМИЧЕСКИЙ ВЫБОР И ОБНОВЛЕНИЕ МОДЕЛЕЙ ИЗ API
     if provider == "Google Gemini":
@@ -699,7 +737,7 @@ with tab_settings:
         selected_model_key = st.selectbox("Выберите модель:", model_keys, key="w_model", format_func=lambda x: model_options[x])
         api_model_name = selected_model_key
 
-    else:
+    elif provider == "Mistral AI":
         dynamic_list = fetch_mistral_models()
         model_options = {}
         if dynamic_list:
@@ -717,6 +755,27 @@ with tab_settings:
         model_keys = list(model_options.keys())
         if st.session_state.get("w_model") not in model_keys:
             st.session_state["w_model"] = "mistral-small-latest"
+        selected_model_key = st.selectbox("Выберите модель:", model_keys, key="w_model", format_func=lambda x: model_options[x])
+        api_model_name = selected_model_key
+
+    elif provider == "Cloudflare AI":
+        dynamic_list = fetch_cloudflare_models()
+        model_options = {}
+        if dynamic_list:
+            for m in dynamic_list:
+                if m in DEFAULT_CLOUDFLARE_MODELS:
+                    model_options[m] = DEFAULT_CLOUDFLARE_MODELS[m]
+                else:
+                    friendly = m.replace("@cf/", "").replace("/", " ").replace("-", " ").title()
+                    rank = CITADEL_RANKS.get(m, "Облачный Мудрец")
+                    model_options[m] = f"✨ {friendly} ({rank})"
+        for k, v in DEFAULT_CLOUDFLARE_MODELS.items():
+            if k not in model_options:
+                model_options[k] = v
+
+        model_keys = list(model_options.keys())
+        if st.session_state.get("w_model") not in model_keys:
+            st.session_state["w_model"] = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
         selected_model_key = st.selectbox("Выберите модель:", model_keys, key="w_model", format_func=lambda x: model_options[x])
         api_model_name = selected_model_key
 
@@ -775,6 +834,7 @@ with tab_settings:
             st.session_state.gemini_models = None
             st.session_state.anthropic_models = None
             st.session_state.mistral_models = None
+            st.session_state.cloudflare_models = None
             for ch in st.session_state.chats.values():
                 ch["messages"] = []
             st.session_state.messages = []
@@ -862,14 +922,16 @@ if st.sidebar.button("↔️ Свернуть настройки Ордена", 
     st.session_state.sidebar_action = "collapse"
     st.rerun()
 
-# Функция копирования
+# Функция копирования (безопасная: без shell-интерпретации пользовательского текста)
 def copy_action(text_to_copy):
+    if pyperclip is None:
+        st.toast("⚠️ Буфер обмена недоступен: библиотека pyperclip не установлена.", icon="⚠️")
+        return
     try:
         pyperclip.copy(text_to_copy)
         st.toast("Текст успешно скопирован в буфер обмена! ✅")
     except Exception:
-        os.system(f'echo "{text_to_copy}" | wl-copy 2>/dev/null || echo "{text_to_copy}" | xclip -selection clipboard 2>/dev/null')
-        st.toast("Скопировано через системный шлюз! ✅")
+        st.toast("⚠️ Не удалось скопировать текст: системный буфер обмена недоступен.", icon="⚠️")
 
 # ─── ОТОБРАЖЕНИЕ ИСТОРИИ ДИАЛОГА ───
 for idx, msg in enumerate(st.session_state.messages):
@@ -937,10 +999,12 @@ elif current_chat_provider == "Anthropic (Claude)" and not anthropic_key:
     has_current_chat_key = False
 elif current_chat_provider == "Mistral AI" and not mistral_key:
     has_current_chat_key = False
+elif current_chat_provider == "Cloudflare AI" and (not cloudflare_key or not cloudflare_account_id):
+    has_current_chat_key = False
 
 if not has_current_chat_key:
-    st.warning(f"⚠️ **Внимание**: Для выбранного провайдера **{current_chat_provider}** отсутствует API-ключ в файле `.env`. Пожалуйста, настройте `{current_chat_provider.upper().replace(' (CLAUDE)', '')}_API_KEY` в Вашем файле `.env`, чтобы возобновить общение.")
-    st.chat_input(f"Заблокировано: Отсутствует API-ключ для {current_chat_provider}...", disabled=True)
+    st.warning(f"⚠️ **Внимание**: Служба **{current_chat_provider}** временно недоступна. Пожалуйста, попробуйте позже или переключитесь на другого провайдера в настройках.")
+    st.chat_input(f"Служба {current_chat_provider} временно недоступна...", disabled=True)
 else:
     if prompt := st.chat_input("Напишите Ваше послание..."):
         # Проверяем, является ли это самым первым сообщением в текущем чате
@@ -1015,8 +1079,10 @@ if st.session_state.messages and st.session_state.messages[-1]["role"] == "user"
                 generator = gemini_client.stream_gemini(messages=messages_to_send, model_name=gen_model, temperature=gen_temperature, max_tokens=gen_max_tokens)
             elif gen_provider == "Anthropic (Claude)":
                 generator = anthropic_client.stream_anthropic(messages=messages_to_send, model_name=gen_model, temperature=gen_temperature, max_tokens=gen_max_tokens)
-            else:
+            elif gen_provider == "Mistral AI":
                 generator = mistral_client.stream_mistral(messages=messages_to_send, model_name=gen_model, temperature=gen_temperature, max_tokens=gen_max_tokens, system_prompt=gen_system_prompt)
+            elif gen_provider == "Cloudflare AI":
+                generator = cloudflare_client.stream_cloudflare(messages=messages_to_send, model_name=gen_model, temperature=gen_temperature, max_tokens=gen_max_tokens, system_prompt=gen_system_prompt)
 
             for chunk in generator:
                 full_response += chunk
@@ -1060,8 +1126,10 @@ if st.session_state.messages and st.session_state.messages[-1]["role"] == "user"
                 friendly_model_name = DEFAULT_GEMINI_MODELS.get(gen_model, gen_model.replace("models/", "").replace("-", " ").title())
             elif gen_provider == "Anthropic (Claude)":
                 friendly_model_name = DEFAULT_ANTHROPIC_MODELS.get(gen_model, gen_model.replace("-", " ").title())
-            else:
+            elif gen_provider == "Mistral AI":
                 friendly_model_name = DEFAULT_MISTRAL_MODELS.get(gen_model, gen_model.replace("-", " ").title())
+            elif gen_provider == "Cloudflare AI":
+                friendly_model_name = DEFAULT_CLOUDFLARE_MODELS.get(gen_model, gen_model.replace("@cf/", "").replace("/", " ").replace("-", " ").title())
 
             signature = f"\n\n---\n*С глубоким почтением, {friendly_model_name} — {rank}*"
             response_placeholder.markdown(full_response + signature)
@@ -1079,8 +1147,10 @@ if st.session_state.messages and st.session_state.messages[-1]["role"] == "user"
         gen_model_options = DEFAULT_GEMINI_MODELS
     elif gen_provider == "Anthropic (Claude)":
         gen_model_options = DEFAULT_ANTHROPIC_MODELS
-    else:
+    elif gen_provider == "Mistral AI":
         gen_model_options = DEFAULT_MISTRAL_MODELS
+    elif gen_provider == "Cloudflare AI":
+        gen_model_options = DEFAULT_CLOUDFLARE_MODELS
 
     assistant_msg = {
         "role": "assistant",

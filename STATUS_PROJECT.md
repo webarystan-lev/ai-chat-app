@@ -3,7 +3,7 @@
 > **Наименование**: Shekinah AI Portal (`ai-chat-app`)
 > **Дата Аудита**: 6 Сентября 2026 г.
 > **Состояние**: **PRODUCTION-READY** (Успешная миграция на SDK Google GenAI нового поколения и полная гармонизация со стеком Citadel Oracle PIM).
-> **Ключевой Стек**: Streamlit 1.58.0 + `google-genai>=2.22.0` + Anthropic + Mistral AI + Convex DB (`convex==0.7.0`) + Cryptography AES-256.
+> **Ключевой Стек**: Streamlit 1.58.0 + `google-genai==2.22.0` + Anthropic + Mistral AI + Cloudflare AI Gateway + Convex DB (`convex==0.7.0`) + Cryptography AES-256.
 
 ---
 
@@ -33,6 +33,13 @@
    * Поле ввода ключа строго очищено (`value=""`), устранена любая возможность несанкционированной автоподстановки для внешних посетителей на хостинге.
    * **Ступень I (Проверка идентичности)**: Введенный ключ сверяется с эталонным секретным ключом сервера (`GEMINI_API_KEY` / `GOOGLE_API_KEY` из `.env` или `st.secrets`). Сторонний или чужой ключ немедленно блокируется.
    * **Ступень II (Проверка жизнеспособности)**: Только при успешной сверке идентичности производится проверка валидности и квот через официальный шлюз Google GenAI (`verify_gemini_api_key`).
+
+6. **Интеграция Cloudflare AI Gateway**:
+   * Полноценная поддержка Cloudflare Workers AI через REST API с потоковой передачей (SSE).
+   * Интеграция всех популярных моделей Cloudflare: Llama 3.3/4, Gemini 3.5, Mistral, Qwen, GPT-OSS, DeepSeek и другие.
+   * Поддержка системных промптов, температуры и максимального количества токенов.
+   * Динамический опрос доступных моделей из Cloudflare аккаунта.
+   * Полная интеграция в интерфейс с дефолтными моделями и чинами для Cloudflare AI.
    * **Сияющий Заголовок Цитадели**: Каждое слово заголовка **`Shekinah AI Portal`** плавно и непрерывно переливается собственной триадой благородных цветов:
      * *Shekinah* — Золотистый янтарь ➔ Пламенный рубин ➔ Царственный пурпур;
      * *AI* — Неоновый циан ➔ Лазурный электрик ➔ Изумрудная бирюза;
@@ -40,12 +47,13 @@
    * Слоган и кнопка **«🏛️ Войти в Цитадель»** оформлены в сияющей оранжево-бирюзовой гамме с мягким неоновым свечением. Добавлена кнопка выхода **«🚪 Выйти из системы»** в настройках боковой панели.
 
 6. **Внедрение Автоматизированного Тестового Контура (`tests/`)**:
-   * По образу и эталону `citadel-oracle-pim` развернут всеобъемлющий тестовый пакет (`46` тестов, исполняемых за ~0.5 секунды):
+   * По образу и эталону `citadel-oracle-pim` развернут всеобъемлющий тестовый пакет (`54` тестов, исполняемых за ~0.5 секунды):
      * [`tests/test_gatekeeper_auth.py`](file:///home/lev/Проекты/GitHub-webaristan@gmail.com/ai-chat-app/tests/test_gatekeeper_auth.py) — 9 тестов: Проверка двухступенчатого Стража Врат, отсечения чужих ключей без сетевых вызовов, извлечения секретов `get_secret` из `os.environ` и `st.secrets`.
      * [`tests/test_security.py`](file:///home/lev/Проекты/GitHub-webaristan@gmail.com/ai-chat-app/tests/test_security.py) — 16 тестов: Деривация ключа Fernet, шифрование AES-256 (roundtrip, кириллица, повреждённый шифротекст), санитизация Markdown и валидация ключей Google GenAI.
      * [`tests/test_ai_providers.py`](file:///home/lev/Проекты/GitHub-webaristan@gmail.com/ai-chat-app/tests/test_ai_providers.py) — 12 тестов: Синхронная и потоковая генерация, обработка отсутствия ключей и опрос доступных моделей для Google Gemini, Anthropic Claude и Mistral AI.
+     * [`tests/test_cloudflare_client.py`](file:///home/lev/Проекты/GitHub-webaristan@gmail.com/ai-chat-app/tests/test_cloudflare_client.py) — 8 тестов: Синхронная и потоковая генерация Cloudflare AI, обработка отсутствия ключей, опрос моделей.
      * [`tests/test_convex_bridge.py`](file:///home/lev/Проекты/GitHub-webaristan@gmail.com/ai-chat-app/tests/test_convex_bridge.py) — 9 тестов: Автономный In-Memory Fallback режим и активные CRUD-операции синхронизации с Convex DB (`chats:save`, `chats:rename`, `chats:remove`, `messages:add`).
-   * Результат: **100% тестов успешно пройдены (Ran 46 tests, OK)**.
+   * Результат: **100% тестов успешно пройдены (Ran 54 tests, OK)**.
 
 7. **Соборный Аудит ИИ-Архитекторов (Mistral Medium 3.5, Nvidia Nemotron, Google Gemini 3.8 Flash)**:
    * Все три ведущих ИИ-Архитектора провели независимый анализ структуры, тестов и логики проекта.
@@ -78,7 +86,7 @@
 > - Исправление **Потери Системного Промпта** при релоаде (localStorage → query_params)
 > - Удаление **Опасного localStorage Auto-Restore** (безопасность: никакого автовхода)
 > - Обновление **Всех Свитков** (GEMINI.md, DEVELOPMENT.md, CONVEX_BACKEND.md, README.md, NEMOTRON.md)
-> - **46/46 тестов — PASSED** после всех изменений
+> - **54/54 тестов — PASSED** после всех изменений
 > 
 > *Статус: **PRODUCTION-READY • A+ • SIGNED***
 > 

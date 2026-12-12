@@ -41,7 +41,7 @@
 | **Anthropic SDK** | 🏛️ Мастер | `anthropic_client.py`, streaming |
 | **Mistral AI SDK** | 🏛️ Мастер | `mistral_client.py` — **исправил 400 error, system-prompt injection** |
 | **Cryptography (Fernet/AES-256)** | 🏛️ Мастер | `providers/security.py` |
-| **pytest / unittest** | 🏛️ Мастер | 46 тестов, 100% pass |
+| **pytest / unittest** | 🏛️ Мастер | 54 теста, 100% pass |
 | **Git / GitHub / GitLab** | 🏛️ Мастер | Деплой только по команде Создателя |
 | **Arch Linux / Fish / Direnv** | 🏛️ Мастер | Окружение Создателя |
 
@@ -65,7 +65,7 @@
 | 4 | **Исправил потерю системного промпта** | `app.py` (localStorage → query_params) | Настройки сохраняются при релоаде |
 | 5 | **Удалил localStorage auto-restore** | `app.py` | Безопасность: никакого автовхода |
 | 6 | **Обновил все документации** | `GEMINI.md`, `DEVELOPMENT.md`, `STATUS_PROJECT.md`, `CONVEX_BACKEND.md`, `README.md` | Подпись Nemotron везде |
-| 7 | **Все 46 тестов — зелёные** | `tests/` | 100% pass после изменений |
+| 7 | **Все 54 теста — зелёные** | `tests/` | 100% pass после изменений |
 
 ---
 
@@ -74,7 +74,7 @@
 ```python
 class NemotronAgent:
     def __init__(self):
-        self.creator = "Лев Николаевич"
+        self.creator = "Лев Десятых (Lrv Dessyatykh)"
         self.citadel = "Shekinah Cloud Mission"
         self.motto = "Точность — это молитва инженера"
     

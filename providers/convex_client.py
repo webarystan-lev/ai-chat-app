@@ -31,10 +31,10 @@ class ConvexBridge:
 
         try:
             import sys
-            # Сохраняем исходный sys.path
+            # Папка convex/ в корне проекта содержит TypeScript-функции бэкенда Convex.
+            # Поскольку Python 3 поддерживает namespace-пакеты, она затеняет PyPI-пакет convex,
+            # поэтому на время импорта временно убираем локальные пути из sys.path.
             orig_path = list(sys.path)
-            
-            # Временно удаляем локальные пути и пути корня проекта, чтобы импортировался настоящий пакет convex, а не папка convex/
             sys.path = [
                 p for p in sys.path 
                 if os.path.abspath(p) not in (
@@ -139,7 +139,7 @@ class ConvexBridge:
                 "model": chat_data.get("model", "gemini-2.5-flash"),
                 "systemPrompt": chat_data.get("system_prompt", ""),
                 "temperature": float(chat_data.get("temperature", 0.7)),
-                "maxTokens": float(chat_data.get("max_tokens", 4096))
+                "maxTokens": int(chat_data.get("max_tokens", 4096))
             })
             return True
         except Exception as e:
